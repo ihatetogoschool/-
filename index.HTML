@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8" />
+ <meta name="viewport" content="width=device-width,initial-scale=1" />
+ <title>걱어 변환기 스위치 v6</title>
+ <style>
+ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;margin:24px;background:#f7fafc;color:#111}
+ .container{max-width:900px;margin:0 auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 6px 20px rgba(13,38,59,0.08)}
+ textarea{width:100%;min-height:140px;padding:12px;border:1px solid #e6edf3;border-radius:8px;font-size:1rem}
+ button{padding:10px 14px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;margin-top:8px}
+ button.secondary{background:#334155}
+ .output{margin-top:12px;padding:12px;border-radius:8px;border:1px dashed #cbd5e1;background:#f8fafc;min-height:80px;white-space:pre-wrap}
+ h1{font-size:1.4rem;margin-bottom:4px}
+ .switch-container{display:flex;justify-content:center;align-items:center;margin:12px 0}
+ .switch{position:relative;display:inline-block;width:50px;height:26px}
+ .switch input{opacity:0;width:0;height:0}
+ .slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#94a3b8;transition:.4s;border-radius:26px}
+ .slider:before{position:absolute;content:"";height:22px;width:22px;left:2px;bottom:2px;background:white;transition:.4s;border-radius:50%}
+ input:checked + .slider{background:#4f46e5}
+ input:checked + .slider:before{transform:translateX(24px)}
+ .mode-label{text-align:center;font-weight:600;margin-top:10px}
+ </style>
+</head>
+<body>
+ <div class="container">
+ <h1>걱어 변환기 스위치 v6</h1>
+
+ <div class="mode-label">모드: <span id="modeText">한글 → 걱어</span></div>
+ <div class="switch-container">
+ <label class="switch">
+ <input type="checkbox" id="modeSwitch">
+ <span class="slider"></span>
+ </label>
+ </div>
+
+ <textarea id="mainInput" placeholder="여기에 텍스트를 입력하세요"></textarea>
+ <div class="row" style="display:flex;gap:8px;margin-top:12px">
+ <button id="convert">변환</button>
+ <button id="copy" class="secondary">복사</button>
+ <button id="clear" class="secondary">지우기</button>
+ </div>
+ <div class="output" id="mainOutput"></div>
+ </div>
+
+ <script>
+ const modeSwitch=document.getElementById("modeSwitch");
+ const modeText=document.getElementById("modeText");
+ const mainInput=document.getElementById("mainInput");
+ const mainOutput=document.getElementById("mainOutput");
+
+ modeSwitch.addEventListener("change",()=>{
+ modeText.textContent = modeSwitch.checked ? "걱어 → 한글" : "한글 → 걱어";
+ });
+
+ const consMap={"ㄱ":"각","ㄴ":"갹","ㄷ":"걱","ㄹ":"격","ㅁ":"곡","ㅂ":"굑","ㅅ":"국","ㅇ":"귝","ㅈ":"극","ㅊ":"긱","ㅌ":"깍","ㅍ":"꺅","ㅎ":"꺽"};
+ const revCons={}; for(const k in consMap) revCons[consMap[k]]=k;
+
+ const vowelMap={"ㅏ":"갂","ㅑ":"갺","ㅓ":"걲","ㅕ":"겪","ㅗ":"곢","ㅛ":"굒","ㅜ":"굮","ㅠ":"귞","ㅡ":"귺","ㅣ":"긲"};
+ const revVowel={}; for(const k in vowelMap) revVowel[vowelMap[k]]=k;
+
+ function convertOneChar(ch){
+ const code=ch.charCodeAt(0);
+ const s=code-0xAC00;
+ if(s<0||s>11171) return ch;
+ const cho=Math.floor(s/588);
+ const jung=Math.floor((s%588)/28);
+ const jong=s%28;
+ const CHO=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+ const JUNG=["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+ const JONG=["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+ let c=consMap[CHO[cho]]||CHO[cho];
+ const mid=JUNG[jung];
+ let v=mid==="ㅔ"? (vowelMap["ㅓ"]+vowelMap["ㅣ"]) : (vowelMap[mid]||mid);
+ let tail=JONG[jong];
+ let j="";
+ const pairs={"ㄳ":["ㄱ","ㅅ"],"ㄵ":["ㄴ","ㅈ"],"ㄶ":["ㄴ","ㅎ"],"ㄺ":["ㄹ","ㄱ"],"ㄻ":["ㄹ","ㅁ"],"ㄼ":["ㄹ","ㅂ"],"ㄽ":["ㄹ","ㅅ"],"ㄾ":["ㄹ","ㅌ"],"ㄿ":["ㄹ","ㅍ"],"ㅀ":["ㄹ","ㅎ"]};
+ if(tail){
+ if(pairs[tail]) j=pairs[tail].map(x=>consMap[x]||x).join("");
+ else j=consMap[tail]||tail;
+ }
+ return c+v+j;
+ }
+
+ function convertHangulToGuk(text){
+ return text.split("").map(convertOneChar).join(" ");
+ }
+
+ function reverseConvertOne(token){
+ let cho=null;
+ for(const kc in revCons){if(token.startsWith(kc)){cho=revCons[kc];break;}}
+ if(!cho) return token[0];
+ let rest=token.slice(consMap[cho].length);
+ let jung=null;
+ if(rest.startsWith(vowelMap["ㅓ"]+vowelMap["ㅣ"])){
+ jung="ㅔ"; rest=rest.slice(vowelMap["ㅓ"].length+vowelMap["ㅣ"].length);
+ } else { for(const kv in revVowel){if(rest.startsWith(kv)){jung=revVowel[kv];rest=rest.slice(kv.length);break;}}}
+ if(!jung) return token[0];
+ const rev=[];
+ while(rest.length){
+ let found=false;
+ for(const kc in revCons){if(rest.startsWith(kc)){rev.push(revCons[kc]);rest=rest.slice(kc.length);found=true;break;}}
+ if(!found) return token[0];
+ }
+ const complex={"ㄱ+ㅅ":"ㄳ","ㄴ+ㅈ":"ㄵ","ㄴ+ㅎ":"ㄶ","ㄹ+ㄱ":"ㄺ","ㄹ+ㅁ":"ㄻ","ㄹ+ㅂ":"ㄼ","ㄹ+ㅅ":"ㄽ","ㄹ+ㅌ":"ㄾ","ㄹ+ㅍ":"ㄿ","ㄹ+ㅎ":"ㅀ","ㅂ+ㅅ":"ㅄ"};
+ let jong="";
+ if(rev.length===1) jong=rev[0];
+ else if(rev.length===2) jong=complex[rev.join("+")]||"";
+ else jong="";
+ const CHO_ORDER=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+ const JUNG_ORDER=["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+ const JONG_ORDER=["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+ const ci=CHO_ORDER.indexOf(cho), ji=JUNG_ORDER.indexOf(jung), ti=JONG_ORDER.indexOf(jong);
+ if(ci<0||ji<0||ti<0) return token[0];
+ return String.fromCharCode(0xAC00+ci*588+ji*28+ti);
+ }
+
+ document.getElementById("convert").addEventListener("click",()=>{
+ const text=mainInput.value.trim();
+ if(modeSwitch.checked){
+ const tokens=text.split(/\s+/);
+ let out="";
+ tokens.forEach(t=>{out+=reverseConvertOne(t);});
+ mainOutput.textContent=out;
+ } else {
+ mainOutput.textContent=convertHangulToGuk(text);
+ }
+ });
+
+ document.getElementById("copy").addEventListener("click",()=>{
+ if(mainOutput.textContent) navigator.clipboard.writeText(mainOutput.textContent);
+ });
+ document.getElementById("clear").addEventListener("click",()=>{
+ mainInput.value=""; mainOutput.textContent="";
+ });
+ </script>
+</body>
+</html>
